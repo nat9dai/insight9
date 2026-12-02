@@ -39,6 +39,24 @@ Depth latency is mostly on-camera stereo matching. Plan with each depth frame's 
    python3 measure_latency.py 10       # latency in ms, not billions = time sync works
    ```
 
+## PX4 parameters (VIO only, no Vicon)
+
+The pose reaches PX4 through `vicon_px4_bridge` (realflight_ws, branch `dev/nat_vio`, started by `scripts/prepare.sh`). It sends position, attitude and the camera's variances, but no velocity. It assumes the camera faces forward, level and upright on the drone. Checked against PX4 v1.16; reboot PX4 after changing.
+
+| Parameter | Value | Why |
+|---|---|---|
+| `EKF2_EV_CTRL` | 11 | Fuse VIO horizontal + vertical position + yaw (no velocity is sent). |
+| `EKF2_HGT_REF` | 3 (Vision) | Height from VIO. |
+| `EKF2_GPS_CTRL` | 0 | No GPS indoors. |
+| `EKF2_MAG_TYPE` | 5 (None) | Heading from VIO; the magnetometer is unreliable indoors. |
+| `EKF2_BARO_CTRL` | 0 (optional) | Baro drifts indoors and in prop wash. |
+| `EKF2_EV_DELAY` | 0 ms | The bridge sends the camera capture time and PX4 shifts it to its own clock, so there is no extra delay. Needs `UXRCE_DDS_SYNCT` = 1 (default). |
+| `EKF2_EV_NOISE_MD` | 0 (default) | Use the camera's reported variances. |
+| `EKF2_EVP_NOISE` | ~0.02 m (default 0.1) | Lower bound on position noise. At 0.1 the camera's ~12 mm is never used. Tune in flight. |
+| `EKF2_EVA_NOISE` | ~0.05 rad (default 0.1) | Lower bound on attitude noise (camera reports ~0.3° = 0.006 rad). Tune in flight. |
+| `EKF2_EV_POS_X/Y/Z` | measured, m | Camera position from the IMU, in body FRD (forward, right, down). |
+| `EKF2_EV_QMIN` | 0 (default) | The bridge sends quality 0; anything higher rejects every sample. |
+
 ## Scripts
 
 Run the Python ones with ROS sourced (`source /opt/ros/humble/setup.bash`) and the system Python.
